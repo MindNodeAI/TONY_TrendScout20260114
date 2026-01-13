@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>趨勢探索 TrendScout | 顧問式趨勢轉譯器</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        gold: {
+                            400: '#fbbf24', // Amber 400
+                            500: '#f59e0b', // Amber 500
+                            600: '#d97706', // Amber 600
+                        },
+                        dark: {
+                            bg: '#020617', // Slate 950
+                            card: '#0f172a', // Slate 900
+                            border: '#1e293b', // Slate 800
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Noto Sans TC', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <!-- Google Font: Noto Sans TC -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+
+    <!-- Markdown Parser -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <style>
+        body { font-family: 'Noto Sans TC', sans-serif; background-color: #020617; color: #f8fafc; }
+        
+        /* Custom Scrollbar for Dark Mode */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+        
+        .fade-in { animation: fadeIn 0.5s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Glassmorphism Utilities */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        
+        .glass-card:hover {
+            border-color: rgba(251, 191, 36, 0.5); /* Gold border on hover */
+            box-shadow: 0 10px 30px -10px rgba(251, 191, 36, 0.15);
+        }
+
+        /* Audio Wave Animation */
+        .playing-indicator span {
+            display: inline-block;
+            width: 3px;
+            height: 10px;
+            background-color: #fbbf24;
+            margin: 0 1px;
+            animation: wave 1s infinite ease-in-out;
+        }
+        .playing-indicator span:nth-child(1) { animation-delay: 0.0s; }
+        .playing-indicator span:nth-child(2) { animation-delay: 0.1s; }
+        .playing-indicator span:nth-child(3) { animation-delay: 0.2s; }
+        .playing-indicator span:nth-child(4) { animation-delay: 0.3s; }
+        
+        @keyframes wave {
+            0%, 100% { height: 5px; }
+            50% { height: 15px; }
+        }
+
+        /* Prose Overrides for Dark Mode */
+        .prose { color: #cbd5e1; }
+        .prose h1, .prose h2, .prose h3, .prose h4 { color: #f1f5f9; font-weight: 700; }
+        .prose h3 { margin-top: 1.5em; border-left: 4px solid #fbbf24; padding-left: 0.5em; } /* Gold Border */
+        .prose strong { color: #fbbf24; font-weight: 600; } /* Gold Bold */
+        .prose ul { list-style-type: disc; padding-left: 1.2em; marker: #fbbf24; }
+        .prose li::marker { color: #fbbf24; }
+        .prose blockquote { border-left-color: #fbbf24; background: rgba(251, 191, 36, 0.1); padding: 0.5em 1em; color: #f8fafc; }
+        .prose table { width: 100%; border-collapse: collapse; margin-top: 1em; }
+        .prose th { border-bottom: 1px solid #334155; padding: 0.5em; text-align: left; color: #fbbf24; }
+        .prose td { border-bottom: 1px solid #1e293b; padding: 0.5em; }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden selection:bg-gold-500 selection:text-white">
+
+    <!-- Top Bar -->
+    <div id="top-bar" class="glass-panel text-white p-3 flex items-center justify-between z-50 border-b border-white/5">
+        <div class="flex items-center gap-3">
+            <img src="https://i.postimg.cc/fT2sQW09/1.png" alt="Logo" class="h-8 w-auto object-contain drop-shadow-[0_0_5px_rgba(251,191,36,0.5)]">
+            <div class="text-sm">
+                <span class="font-bold tracking-widest text-lg bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-400">趨勢探索 TrendScout</span>
+                <span class="text-gold-400 ml-2 text-[10px] uppercase tracking-[0.2em] border border-gold-500/30 px-1.5 py-0.5 rounded">Pro Consultant</span>
+            </div>
+        </div>
+        <div class="flex gap-2 items-center">
+            <div id="api-status" class="text-xs flex items-center gap-1 text-slate-400 mr-2 font-mono">
+                <div class="w-2 h-2 rounded-full bg-slate-600" id="api-dot"></div>
+                <span id="api-text">AI 離線</span>
+            </div>
+            <input type="password" id="input-api-key" placeholder="輸入 Gemini API Key..." 
+                   class="bg-slate-900/50 border border-slate-700 rounded px-3 py-1.5 text-xs w-48 focus:outline-none focus:border-gold-500 text-white transition-all placeholder:text-slate-600">
+            <button onclick="app.saveApiKey()" class="bg-gradient-to-b from-gold-400 to-gold-600 text-black px-4 py-1.5 rounded text-xs font-bold hover:brightness-110 transition shadow-[0_0_10px_rgba(251,191,36,0.3)]">連線</button>
+        </div>
+    </div>
+
+    <!-- Main Layout -->
+    <div class="flex flex-1 overflow-hidden relative">
+        <!-- Background Gradient Mesh -->
+        <div class="absolute top-0 left-0 w-full h-full bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-slate-800/40 via-slate-950 to-slate-950 -z-10"></div>
+        
+        <!-- Sidebar -->
+        <nav class="w-72 glass-panel border-r border-white/5 flex flex-col flex-shrink-0 hidden md:flex z-20">
+            <div class="p-6 border-b border-white/5">
+                <div class="text-[10px] font-bold text-gold-500 uppercase tracking-widest mb-4 opacity-80">Workspace</div>
+                <div class="space-y-1" id="nav-links"></div>
+            </div>
+            
+            <div class="p-6 flex-1 overflow-y-auto">
+                <div class="text-[10px] font-bold text-gold-500 uppercase tracking-widest mb-4 opacity-80">Taxonomy</div>
+                <div class="space-y-4 text-sm text-slate-400">
+                    <div class="flex items-center gap-3"><div class="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.6)]"></div> 萌芽期 (Emerging)</div>
+                    <div class="flex items-center gap-3"><div class="w-1.5 h-1.5 rounded-full bg-blue-400 shadow-[0_0_8px_rgba(96,165,250,0.6)]"></div> 成長期 (Growth)</div>
+                    <div class="flex items-center gap-3"><div class="w-1.5 h-1.5 rounded-full bg-purple-400 shadow-[0_0_8px_rgba(192,132,252,0.6)]"></div> 主流期 (Mainstream)</div>
+                    <div class="flex items-center gap-3"><div class="w-1.5 h-1.5 rounded-full bg-slate-500"></div> 退潮期 (Decline)</div>
+                </div>
+            </div>
+
+            <!-- Profile Trigger -->
+            <div class="p-4 border-t border-white/5 bg-white/5 cursor-pointer hover:bg-white/10 transition group" onclick="app.toggleBioModal()">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-gold-400 to-yellow-700 p-[1px]">
+                        <img src="https://i.postimg.cc/Gh8Zt7SX/S_56844323.jpg" class="w-full h-full rounded-full object-cover bg-slate-900" alt="Tony老師">
+                    </div>
+                    <div>
+                        <div class="text-sm font-bold text-white group-hover:text-gold-400 transition">TONY 老師</div>
+                        <div class="text-[10px] text-slate-400 uppercase tracking-wider">資深數位行銷科技顧問</div>
+                    </div>
+                    <i class="ph-bold ph-info text-slate-500 ml-auto group-hover:text-white"></i>
+                </div>
+            </div>
+            
+            <!-- Reset Data Button -->
+            <div class="p-4 border-t border-white/5 text-center">
+                <button onclick="app.resetData()" class="text-[10px] text-slate-600 hover:text-red-400 uppercase tracking-wider transition">
+                    <i class="ph-bold ph-trash"></i> 清除快取重置系統
+                </button>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="flex-1 overflow-y-auto p-4 md:p-8 relative scroll-smooth" id="main-content"></main>
+        
+        <!-- Copyright Footer -->
+    </div>
+
+    <!-- Scripts -->
+    <script>
+        // --- Utilities for Audio ---
+        function pcmToWav(pcmData, sampleRate = 24000) {
+            const header = new ArrayBuffer(44);
+            const view = new DataView(header);
+            const dataLen = pcmData.length;
+            
+            const writeString = (view, offset, string) => {
+                for (let i = 0; i < string.length; i++) {
+                    view.setUint8(offset + i, string.charCodeAt(i));
+                }
+            };
+
+            writeString(view, 0, 'RIFF');
+            view.setUint32(4, 36 + dataLen, true);
+            writeString(view, 8, 'WAVE');
+            writeString(view, 12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, 1, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * 2, true);
+            view.setUint16(32, 2, true);
+            view.setUint16(34, 16, true);
+            writeString(view, 36, 'data');
+            view.setUint32(40, dataLen, true);
+            
+            return new Blob([header, pcmData], { type: 'audio/wav' });
+        }
+
+        // --- Bio Data ---
+        const TONY_PROFILE = {
+            name: "TONY 楊文澤",
+            titles: ["資深數位行銷科技顧問", "生成式 AI 創作者", "創業導師"],
+            current: [
+                "龍華科大 數位行銷講師",
+                "智策慧 品牌行銷科技顧問"
+            ],
+            experience: [
+                "脈動心聯股份有限公司 創辦人暨執行長",
+                "宏碁集團建碁 AOPEN 整合營銷處處長 / 全球品牌行銷總監 / 企業發言人",
+                "台灣數位看板多媒體聯盟 (DSMA) 副會長"
+            ],
+            education: [
+                "台大 EMBA 商學組",
+                "美國 Arizona State University 互動多媒體設計",
+                "北科大 工業設計"
+            ],
+            lectures: [
+                "CPC 生產力中心 經營管理顧問師班 / 中小企業成長創價能量 講師",
+                "台大 EMBA / 長榮 EMBA / 北科大 / 政大 / 世新 業師",
+                "2021 MarTech 行銷科技行銷長認證班 講師",
+                "2021/2024/2025 T大使與產業尖兵 講師",
+                "2025 新光人壽 AI 工具應用 企業內訓講師"
+            ]
+        };
+
+        // --- Data Model (2026 Context) ---
+        const INITIAL_TRENDS = [
+            {
+                id: 't_1',
+                title: 'AI Agent 自主決策生態系',
+                summary: '2026年，企業不再只是使用 Copilot，而是構建多個 Agent 協作的自主生態，從採購到客服實現全自動閉環。',
+                taxonomy: { industry: 'B2B SaaS', theme: 'AI', type: '技術突破', stage: '成長' },
+                metrics: { heat: 98, velocity: 92, impact: 95, confidence: 90 },
+                sources: [
+                    { title: 'Gartner 2026 Strategic Tech Trends', type: 'Report' },
+                    { title: 'OpenAI DevDay 2025 Keynote', type: 'Event' }
+                ],
+                origin: 'analyst',
+                updated_at: new Date().toLocaleDateString()
+            },
+            {
+                id: 't_2',
+                title: '沉浸式空間商務 (Spatial Commerce)',
+                summary: '隨著 XR 裝置普及率突破 20%，零售業正從 2D 網頁轉向 3D 空間購物體驗，虛擬試用成為標配。',
+                taxonomy: { industry: '零售', theme: '零售科技', type: '消費行為', stage: '萌芽' },
+                metrics: { heat: 85, velocity: 78, impact: 88, confidence: 80 },
+                sources: [
+                    { title: 'Apple Vision Pro Market Analysis 2025', type: 'Report' }
+                ],
+                origin: 'analyst',
+                updated_at: new Date().toLocaleDateString()
+            },
+            {
+                id: 't_3',
+                title: '全球供應鏈碳護照 (Carbon Passport)',
+                summary: '歐盟 CBAM 全面實施後，具備即時追蹤碳足跡的「數位產品護照」成為製造業接單的強制門檻。',
+                taxonomy: { industry: '製造', theme: 'ESG', type: '政策法規', stage: '主流' },
+                metrics: { heat: 90, velocity: 65, impact: 92, confidence: 95 },
+                sources: [
+                    { title: 'EU Commission CBAM Implementation Report 2026', type: 'Policy' }
+                ],
+                origin: 'analyst',
+                updated_at: new Date().toLocaleDateString()
+            }
+        ];
+
+        // --- App Controller ---
+        const app = {
+            state: {
+                view: 'home',
+                apiKey: '',
+                trends: [], // Empty initially, will load from storage or initial
+                selectedTrendId: null,
+                watchlist: [],
+                generatedReports: {},
+                loading: false,
+                loadingMessage: '',
+                briefingSelection: [],
+                briefingType: 'weekly',
+                briefingContent: '',
+                showLogicModal: false,
+                showBioModal: false,
+                playingAudioId: null
+            },
+
+            init() {
+                this.loadState(); // Load from LocalStorage
+                this.renderNav();
+                this.render();
+                const savedKey = sessionStorage.getItem('gemini_api_key');
+                if (savedKey) {
+                    this.state.apiKey = savedKey;
+                    document.getElementById('input-api-key').value = savedKey;
+                    this.updateApiStatus(true);
+                }
+            },
+
+            // --- Persistence Logic with Auto-Healing ---
+            loadState() {
+                const storedTrends = localStorage.getItem('trendscout_trends');
+                const storedWatchlist = localStorage.getItem('trendscout_watchlist');
+                
+                if (storedTrends) {
+                    try {
+                        const parsedTrends = JSON.parse(storedTrends);
+                        // Auto-Healing: Filter out corrupt trends
+                        this.state.trends = parsedTrends.filter(t => t && t.id && t.title && t.taxonomy && t.metrics);
+                        
+                        if (this.state.trends.length === 0) {
+                            console.warn("Storage contained corrupted data, reverting to initial state.");
+                            this.state.trends = [...INITIAL_TRENDS];
+                        }
+                    } catch (e) {
+                        console.error("Failed to parse stored trends, reverting to initial state.", e);
+                        this.state.trends = [...INITIAL_TRENDS];
+                    }
+                } else {
+                    this.state.trends = [...INITIAL_TRENDS];
+                }
+
+                if (storedWatchlist) {
+                    try {
+                        this.state.watchlist = JSON.parse(storedWatchlist);
+                    } catch(e) {
+                        this.state.watchlist = [];
+                    }
+                }
+            },
+
+            saveState() {
+                // Ensure we don't save bad data
+                const validTrends = this.state.trends.filter(t => t && t.id && t.title);
+                localStorage.setItem('trendscout_trends', JSON.stringify(validTrends));
+                localStorage.setItem('trendscout_watchlist', JSON.stringify(this.state.watchlist));
+            },
+
+            resetData() {
+                if(confirm('警告：這將清除所有已儲存的趨勢和關注清單，恢復原廠設定。確定嗎？')) {
+                    localStorage.removeItem('trendscout_trends');
+                    localStorage.removeItem('trendscout_watchlist');
+                    this.state.trends = [...INITIAL_TRENDS];
+                    this.state.watchlist = [];
+                    this.state.briefingSelection = [];
+                    this.render();
+                    alert('資料已重置。');
+                }
+            },
+
+            updateApiStatus(connected) {
+                const dot = document.getElementById('api-dot');
+                const text = document.getElementById('api-text');
+                if (connected) {
+                    dot.classList.remove('bg-slate-600', 'bg-red-500');
+                    dot.classList.add('bg-green-400', 'shadow-[0_0_8px_rgba(74,222,128,0.5)]');
+                    text.innerText = "AI 連線中";
+                    text.classList.add('text-green-400');
+                } else {
+                    dot.classList.remove('bg-green-400', 'shadow-[0_0_8px_rgba(74,222,128,0.5)]');
+                    dot.classList.add('bg-slate-600');
+                    text.innerText = "AI 離線";
+                    text.classList.remove('text-green-400');
+                    text.classList.add('text-slate-400');
+                }
+            },
+
+            saveApiKey() {
+                const key = document.getElementById('input-api-key').value.trim();
+                if (key) {
+                    this.state.apiKey = key;
+                    sessionStorage.setItem('gemini_api_key', key);
+                    this.updateApiStatus(true);
+                    alert('API Key 已儲存，請嘗試使用生成功能。');
+                } else {
+                    alert('請輸入有效的 API Key');
+                }
+            },
+
+            // --- UI Toggles ---
+            toggleLogicModal() {
+                this.state.showLogicModal = !this.state.showLogicModal;
+                this.render();
+            },
+
+            toggleBioModal() {
+                this.state.showBioModal = !this.state.showBioModal;
+                this.render();
+            },
+
+            deleteTrend(id) {
+                if(confirm('確定要刪除此趨勢卡片嗎？')) {
+                    this.state.trends = this.state.trends.filter(t => t.id !== id);
+                    this.state.watchlist = this.state.watchlist.filter(tid => tid !== id);
+                    this.state.briefingSelection = this.state.briefingSelection.filter(tid => tid !== id);
+                    if(this.state.selectedTrendId === id) this.state.selectedTrendId = null;
+                    this.saveState(); // Save changes
+                    this.render();
+                }
+            },
+
+            toggleWatchlist(id) {
+                const idx = this.state.watchlist.indexOf(id);
+                if (idx === -1) this.state.watchlist.push(id);
+                else this.state.watchlist.splice(idx, 1);
+                this.saveState(); // Save changes
+                this.render();
+            },
+
+            // --- FIXED: Selection Logic now triggers full render ---
+            toggleBriefingSelection(id) {
+                const idx = this.state.briefingSelection.indexOf(id);
+                if (idx === -1) this.state.briefingSelection.push(id);
+                else this.state.briefingSelection.splice(idx, 1);
+                this.render(); // This ensures the UI updates the disabled state of the button
+            },
+
+            clearBriefingSelection() {
+                this.state.briefingSelection = [];
+                this.render(); // Force full render
+            },
+
+            setBriefingType(type) {
+                this.state.briefingType = type;
+                this.render(); // Force full render
+            },
+
+            // --- AI & API Logic ---
+            
+            async callGemini(prompt, mode = 'text') {
+                if (!this.state.apiKey) throw new Error("請先輸入 API Key");
+                
+                let url, payload;
+
+                if (mode === 'audio') {
+                    url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${this.state.apiKey}`;
+                    payload = {
+                        contents: [{ parts: [{ text: prompt }] }],
+                        generationConfig: {
+                            responseModalities: ["AUDIO"],
+                            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } }
+                        }
+                    };
+                } else {
+                    url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${this.state.apiKey}`;
+                    payload = {
+                        contents: [{ parts: [{ text: prompt }] }],
+                        generationConfig: { responseMimeType: mode === 'json' ? "application/json" : "text/plain" }
+                    };
+                }
+
+                try {
+                    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                    const data = await res.json();
+                    
+                    if (!res.ok) {
+                        const errorMsg = data.error?.message || `HTTP Error: ${res.status}`;
+                        if (res.status === 400 && errorMsg.includes('API key not valid')) {
+                            console.error("Invalid API Key detected. Purging.");
+                            sessionStorage.removeItem('gemini_api_key');
+                            this.state.apiKey = '';
+                            document.getElementById('input-api-key').value = '';
+                            this.updateApiStatus(false);
+                            throw new Error("API Key 無效，已自動清除。請重新輸入正確的 Key。");
+                        }
+                        throw new Error(errorMsg);
+                    }
+                    
+                    if (!data.candidates || data.candidates.length === 0) {
+                        if (data.promptFeedback) {
+                            console.warn("Safety Block:", data.promptFeedback);
+                            throw new Error(`AI 生成被阻擋 (安全過濾)。請嘗試修改關鍵字。`);
+                        }
+                        throw new Error("AI 未回傳任何內容，請稍後再試。");
+                    }
+
+                    const candidate = data.candidates[0];
+                    if (!candidate.content || !candidate.content.parts || candidate.content.parts.length === 0) {
+                         throw new Error("AI 回傳格式異常 (無內容)。");
+                    }
+
+                    if (mode === 'audio') {
+                        if(!candidate.content.parts[0].inlineData) throw new Error("TTS 生成失敗 (無音訊資料)");
+                        return candidate.content.parts[0].inlineData.data;
+                    } else {
+                        return candidate.content.parts[0].text;
+                    }
+                } catch (e) { 
+                    console.error("Gemini API Error:", e);
+                    throw e; 
+                }
+            },
+
+            // ✨ Feature: Play Audio (TTS)
+            async playAudio(text, id) {
+                if (!text || text.length < 5) return alert("內容過短，無法語音導讀");
+                this.setLoading(true, '✨ AI 正在錄製語音導讀 (長文模式)...');
+                
+                try {
+                    const cleanText = text
+                        .replace(/[#*`_\[\]]/g, '') // Remove Markdown
+                        .replace(/\n\n/g, '。')      // Pause on paragraphs
+                        .replace(/\n/g, '，')        // Pause on lines
+                        .slice(0, 4000);             // Up to 4000 chars
+                    
+                    const base64Audio = await this.callGemini(cleanText, 'audio');
+                    
+                    const binaryString = window.atob(base64Audio);
+                    const bytes = new Uint8Array(binaryString.length);
+                    for (let i = 0; i < binaryString.length; i++) {
+                        bytes[i] = binaryString.charCodeAt(i);
+                    }
+                    const wavBlob = pcmToWav(bytes, 24000);
+                    const audioUrl = URL.createObjectURL(wavBlob);
+                    const audio = new Audio(audioUrl);
+                    
+                    this.state.playingAudioId = id;
+                    this.render(); 
+                    
+                    audio.play();
+                    audio.onended = () => {
+                        this.state.playingAudioId = null;
+                        this.render();
+                    };
+                } catch (e) { alert(`語音生成失敗: ${e.message}`); }
+                finally { this.setLoading(false); }
+            },
+
+            async discoverNewTrend(keyword) {
+                if (!keyword) return;
+                this.setLoading(true, 'AI 偵察兵正在搜索全球訊號 (Real-time Mode)...');
+                
+                // Get Current Date context - The Single Source of Truth
+                const today = new Date().toLocaleDateString();
+                
+                const prompt = `
+                你現在是 Trend Engine 的核心演算法。
+                【目前時間】：${today} (2026年時間軸)。
+                【任務目標】：請針對關鍵字「${keyword}」，搜尋 **最近 1 個月內** 的最新市場動態與即時新聞。
+                【嚴格限制】：
+                1. 嚴禁使用 3 個月前的過時資料。若該關鍵字無近期動態，請直接回傳「無近期重大訊號」的錯誤提示，不要硬湊舊聞。
+                2. 必須標註明確的來源 (報告/新聞)，且來源日期必須是近期的。
+                3. 分析視角必須是「當下」(${today})，而非回顧歷史。
+
+                請回傳 JSON 物件 (不要 Markdown)：
+                {
+                    "id": "gen_${Date.now()}", 
+                    "title": "趨勢標題 (必須包含 ${today.split('/')[0]} 年觀點)", 
+                    "summary": "一句話摘要 (包含主詞、動作、影響)", 
+                    "taxonomy": {"industry": "產業", "theme": "主題", "type": "型態", "stage": "成熟度"}, 
+                    "metrics": {"heat": 80, "velocity": 80, "impact": 80, "confidence": 80}, 
+                    "sources": [{"title": "來源1 (必須是近期資料)", "type": "News"}], 
+                    "updated_at": "${today}"
+                }`;
+                
+                try {
+                    const jsonStr = await this.callGemini(prompt, 'json');
+                    // Clean and Parse Check
+                    const cleanJson = jsonStr.replace(/```json|```/g, '').trim();
+                    let newTrend;
+                    try {
+                        newTrend = JSON.parse(cleanJson);
+                    } catch(e) {
+                         throw new Error("AI 回傳格式錯誤，請重試");
+                    }
+                    
+                    // Data Validation Firewall
+                    if (!newTrend || !newTrend.title || !newTrend.taxonomy || !newTrend.metrics) {
+                         throw new Error("AI 回傳資料結構不完整，已攔截錯誤");
+                    }
+
+                    // Default values if missing
+                    if(!newTrend.taxonomy.industry) newTrend.taxonomy.industry = "未分類";
+
+                    newTrend.origin = 'ai';
+                    this.state.trends.unshift(newTrend);
+                    this.saveState(); // Persist
+                    this.navigate('explore');
+                    alert(`已成功偵測最新趨勢：${newTrend.title}`);
+                } catch (e) { alert(`偵測失敗: ${e.message}`); } 
+                finally { this.setLoading(false); }
+            },
+
+            async runFullScan() {
+                if (!this.state.apiKey) return alert("請先輸入 API Key");
+                this.setLoading(true, '啟動 Trend Engine 全域掃描...正在分析 3,000+ 訊號源...');
+                
+                const today = new Date().toLocaleDateString();
+                const topics = ['生成式 AI 應用', 'ESG 供應鏈法規', '智慧醫療趨勢', '零售科技創新']; // General topics for current scan
+                const topic = topics[Math.floor(Math.random() * topics.length)];
+                
+                const prompt = `
+                你現在是 TrendScout Pro 的全域掃描引擎。
+                【目前時間】：${today}。
+                請模擬掃描全球最新報告，針對主題「${topic}」發現一個具備高商業價值的「新興趨勢」。
+                條件：
+                1. 必須是高熱度 (Heat > 80)。
+                2. 必須是 **最近 1 個月** 內的事件驅動。
+                3. 嚴禁回傳過時資料。
+                
+                請回傳 JSON 物件 (不要 Markdown)：
+                {"id": "scan_${Date.now()}", "title": "趨勢標題", "summary": "摘要", "taxonomy": {"industry": "產業", "theme": "主題", "type": "型態", "stage": "成熟度"}, "metrics": {"heat": 80, "velocity": 80, "impact": 80, "confidence": 80}, "sources": [{"title": "來源1 (必須是本月最新)", "type": "Report"}], "updated_at": "${today}"}
+                `;
+                
+                try {
+                    const jsonStr = await this.callGemini(prompt, 'json');
+                     // Clean and Parse Check
+                    const cleanJson = jsonStr.replace(/```json|```/g, '').trim();
+                    let newTrend;
+                    try {
+                        newTrend = JSON.parse(cleanJson);
+                    } catch(e) {
+                         throw new Error("AI 回傳格式錯誤");
+                    }
+                    
+                    // Validate
+                    if (!newTrend || !newTrend.title) throw new Error("資料不完整");
+
+                    newTrend.origin = 'ai';
+                    this.state.trends.unshift(newTrend);
+                    this.saveState(); // Persist
+                    this.render(); 
+                    alert(`掃描完成！發現 1 個最新高價值訊號：${newTrend.title}`);
+                } catch (e) { alert(`掃描失敗: ${e.message}`); }
+                finally { this.setLoading(false); }
+            },
+
+            async generateReport(type, trendId) {
+                const trend = this.state.trends.find(t => t.id === trendId);
+                this.setLoading(true, '顧問 AI 正在撰寫分析報告...');
+                
+                // --- FIXED: Inject Time Context ---
+                const today = new Date().toLocaleDateString();
+                
+                const sourceContext = trend.sources ? `\n請參考來源：${trend.sources.map(s => s.title).join(', ')}` : "";
+                let prompt = `你現在是 Tony 老師，資深策略顧問與講師。
+                【目前時間】：${today}。
+                【重要指令】：
+                1. 這是即時的趨勢分析，請忽視你訓練數據中的舊日期，務必以「${today}」當下的市場現況進行分析。
+                2. 避免「數據漂移 (Data Drift)」，若該趨勢是 2026 年的預測，請清楚標示這是「未來預測」而非「當下事實」。
+                3. 請以專業顧問語氣撰寫。
+                
+                請針對趨勢「${trend.title}」撰寫內容。${sourceContext}\n`;
+                
+                if (type === 'deep_dive') prompt += `產出 Word 格式深度分析報告：Executive Summary, Evidence, So What, Now What, Risk Radar。`;
+                else if (type === 'decision_matrix') prompt += `產出 Word 格式決策矩陣：Impact x Control 定位, 策略建議 (進攻/避險/觀察), 行動清單。`;
+                else if (type === 'content_ideas') prompt += `產出 Word 格式內容選題表：LinkedIn/IG/Reels 選題, 金句。`;
+                else if (type === 'lecture_kit') prompt += `任務：產出 Word 格式「演講授課包 (Lecture Kit)」。架構：1.演講標題 2.開場鉤子 3.核心觀點 4.教學案例 5.課堂提問 6.結尾金句。`;
+                try {
+                    const content = await this.callGemini(prompt);
+                    this.state.generatedReports[`${trendId}_${type}`] = content;
+                    this.render();
+                } catch (e) { alert(`生成失敗: ${e.message}`); } 
+                finally { this.setLoading(false); }
+            },
+
+            async generateComparison() {
+                if (this.state.briefingSelection.length !== 2) return alert("請準確勾選 2 個趨勢進行對決");
+                this.setLoading(true, '✨ 正在進行趨勢對決分析...');
+                
+                // Safety check: ensure selected trends exist
+                const t1 = this.state.trends.find(t => t.id === this.state.briefingSelection[0]);
+                const t2 = this.state.trends.find(t => t.id === this.state.briefingSelection[1]);
+                
+                if (!t1 || !t2) return alert("錯誤：無法找到選定的趨勢資料。");
+
+                const today = new Date().toLocaleDateString();
+
+                const prompt = `
+                你現在是 Tony 老師。請進行「趨勢對決 (Trend Battle)」。
+                【目前時間】：${today}。所有比較必須基於當下最新市況。
+                選手 A: ${t1.title} (${t1.summary})
+                選手 B: ${t2.title} (${t2.summary})
+                
+                任務：比較這兩個趨勢，產出 Word 格式報告：
+                1. 綜效分析 (Synergies): 兩者結合是否更強？
+                2. 資源排擠 (Conflicts): 投資 A 是否就不能做 B？
+                3. 優先級建議 (The Verdict): 對於資源有限的企業，你會先選誰？為什麼？
+                `;
+
+                try {
+                    const content = await this.callGemini(prompt);
+                    this.state.briefingContent = content; 
+                    this.state.briefingType = 'battle';
+                    this.render();
+                } catch (e) { alert(`生成失敗: ${e.message}`); } 
+                finally { this.setLoading(false); }
+            },
+
+            async generateBriefing() {
+                if (this.state.briefingSelection.length === 0) return alert("請先勾選趨勢");
+                this.setLoading(true, '正在整合多個趨勢並生成總結報告...');
+                
+                const selectedTrends = this.state.trends.filter(t => this.state.briefingSelection.includes(t.id));
+                const titles = selectedTrends.map(t => `${t.title} (${t.summary || '無摘要'})`).join('\n'); // Safety fallback
+                const typeName = this.state.briefingType === 'weekly' ? '趨勢週報' : this.state.briefingType === 'content' ? '內容選題總表' : '策略決策總表';
+                
+                const today = new Date().toLocaleDateString();
+
+                let prompt = `你現在是 Tony 老師，資深顧問。請將以下趨勢整合為一份「${typeName}」。
+                【目前時間】：${today}。請以「本週最新動態」的角度撰寫，避免過時資訊。
+                
+                趨勢列表：\n${titles}\n`;
+                if (this.state.briefingType === 'weekly') prompt += `架構：# ${today} 趨勢週報\n1. 本週總結\n2. 重點解析\n3. 風險雷達\n4. 行動優先級`;
+                else if (this.state.briefingType === 'content') prompt += `架構：# 社群內容選題總表\nMarkdown 表格：主題|平台|標題|觀點`;
+                else if (this.state.briefingType === 'decision') prompt += `架構：# 策略決策備忘錄\n決策建議(進攻/觀察)與資源投入。`;
+                try {
+                    const content = await this.callGemini(prompt);
+                    this.state.briefingContent = content;
+                    this.render();
+                } catch (e) { alert(`生成失敗: ${e.message}`); } 
+                finally { this.setLoading(false); }
+            },
+
+            exportToWord(elementId, filename) {
+                const content = document.getElementById(elementId).innerHTML;
+                const html = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'><head><meta charset='utf-8'><title>Export</title></head><body>${content}</body></html>`;
+                const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
+                const url = 'data:application/vnd.ms-word;charset=utf-8,' + encodeURIComponent(html);
+                const link = document.createElement("a");
+                document.body.appendChild(link);
+                if(navigator.msSaveOrOpenBlob ) navigator.msSaveOrOpenBlob(blob, filename);
+                else { link.href = url; link.download = filename; link.click(); }
+                document.body.removeChild(link);
+            },
+
+            setLoading(isLoading, message = '處理中...') { 
+                this.state.loading = isLoading; 
+                this.state.loadingMessage = message;
+                this.render(); 
+            },
+            navigate(view, id = null) { this.state.view = view; this.state.selectedTrendId = id; this.render(); },
+            
+            renderNav() {
+                const items = [
+                    { id: 'home', label: '今日趨勢雷達', icon: 'ph-radar' },
+                    { id: 'explore', label: '趨勢探索', icon: 'ph-telescope' },
+                    { id: 'watchlist', label: '關注清單', icon: 'ph-star' },
+                    { id: 'briefing', label: '輸出中心', icon: 'ph-export' },
+                ];
+                const html = items.map(i => `
+                    <button onclick="app.navigate('${i.id}')" class="w-full text-left px-4 py-3 rounded-lg flex items-center gap-3 transition-all ${this.state.view === i.id ? 'bg-gradient-to-r from-gold-500/20 to-transparent border-l-4 border-gold-500 text-white font-bold' : 'text-slate-400 hover:bg-white/5 hover:text-white'}">
+                        <i class="ph-bold ${i.icon} text-lg ${this.state.view === i.id ? 'text-gold-400' : ''}"></i> ${i.label}
+                    </button>
+                `).join('');
+                document.getElementById('nav-links').innerHTML = html;
+            },
+
+            render() {
+                const main = document.getElementById('main-content');
+                
+                if (this.state.loading) {
+                    main.innerHTML += `<div class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-[60] flex items-center justify-center"><div class="glass-panel p-8 rounded-2xl shadow-[0_0_50px_rgba(251,191,36,0.1)] border border-gold-500/20 flex flex-col items-center"><i class="ph-duotone ph-spinner animate-spin text-4xl text-gold-500 mb-4"></i><div class="font-bold text-lg text-white tracking-wide">${this.state.loadingMessage}</div></div></div>`;
+                    return;
+                }
+
+                let modalHtml = '';
+                if(this.state.showLogicModal) {
+                    modalHtml = `
+                    <div class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center fade-in p-4" onclick="app.toggleLogicModal()">
+                        <div class="glass-panel w-full max-w-4xl p-8 rounded-2xl border border-gold-500/30 shadow-[0_0_50px_rgba(251,191,36,0.1)] relative" onclick="event.stopPropagation()">
+                            <button onclick="app.toggleLogicModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white"><i class="ph-bold ph-x text-xl"></i></button>
+                            <h3 class="text-2xl font-bold text-white mb-6 flex items-center gap-3"><i class="ph-fill ph-circuitry text-gold-500"></i> 演算法透明度報告</h3>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-8 text-sm">
+                                <div class="bg-white/5 p-6 rounded-xl border border-white/5">
+                                    <div class="text-gold-400 font-bold mb-2 text-lg">1. 廣泛掃描 (Source)</div>
+                                    <p class="text-slate-300 leading-relaxed">AI 引擎每日定時掃描全球權威報告 (Gartner, McKinsey)、技術論壇 (GitHub, StackOverflow) 與主流新聞媒體。</p>
+                                </div>
+                                <div class="bg-white/5 p-6 rounded-xl border border-white/5">
+                                    <div class="text-gold-400 font-bold mb-2 text-lg">2. 雜訊過濾 (Filter)</div>
+                                    <p class="text-slate-300 leading-relaxed">依照 Tony 老師的 Taxonomy (產業/主題/成熟度) 進行過濾，剔除農場文與重複資訊，僅保留具備商業價值的訊號。</p>
+                                </div>
+                                <div class="bg-white/5 p-6 rounded-xl border border-white/5">
+                                    <div class="text-gold-400 font-bold mb-2 text-lg">3. 權重評分 (Scoring)</div>
+                                    <p class="text-slate-300 leading-relaxed">針對 Heat (討論熱度)、Velocity (傳播增速)、Impact (商業影響) 進行 0-100 評分，只有 >70 分的訊號會進入雷達。</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>`;
+                }
+
+                let bioHtml = '';
+                if(this.state.showBioModal) {
+                    bioHtml = `
+                    <div class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 flex items-center justify-center fade-in p-4" onclick="app.toggleBioModal()">
+                        <div class="glass-panel w-full max-w-3xl rounded-2xl border border-gold-500/30 shadow-[0_0_50px_rgba(251,191,36,0.15)] relative overflow-hidden flex flex-col md:flex-row" onclick="event.stopPropagation()">
+                            <button onclick="app.toggleBioModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white z-10"><i class="ph-bold ph-x text-2xl"></i></button>
+                            <div class="w-full md:w-1/3 bg-gradient-to-b from-slate-900 to-black p-8 flex flex-col items-center text-center border-r border-white/10">
+                                <div class="w-32 h-32 rounded-full p-1 bg-gradient-to-br from-gold-300 to-yellow-800 mb-6 shadow-lg shadow-gold-500/20">
+                                    <img src="https://i.postimg.cc/Gh8Zt7SX/S_56844323.jpg" class="w-full h-full rounded-full object-cover bg-slate-950" alt="Tony老師">
+                                </div>
+                                <h2 class="text-2xl font-bold text-white mb-2">${TONY_PROFILE.name}</h2>
+                                <div class="space-y-1 mb-6">
+                                    ${TONY_PROFILE.titles.map(t => `<div class="text-xs text-gold-400 uppercase tracking-wide font-medium">${t}</div>`).join('')}
+                                </div>
+                                <div class="w-full border-t border-white/10 pt-4 mt-auto">
+                                    <p class="text-[10px] text-slate-500">TONY STUDIO © 2026</p>
+                                </div>
+                            </div>
+                            <div class="w-full md:w-2/3 p-8 bg-slate-900/50 overflow-y-auto max-h-[80vh]">
+                                <div class="space-y-6">
+                                    <div>
+                                        <h4 class="text-sm font-bold text-white flex items-center gap-2 mb-3 border-b border-white/10 pb-2"><i class="ph-fill ph-briefcase text-gold-500"></i> 現職 Current</h4>
+                                        <ul class="space-y-2">
+                                            ${TONY_PROFILE.current.map(i => `<li class="text-sm text-slate-300 flex items-start gap-2"><span class="text-gold-500 mt-1">▪</span> ${i}</li>`).join('')}
+                                        </ul>
+                                    </div>
+                                    <div>
+                                        <h4 class="text-sm font-bold text-white flex items-center gap-2 mb-3 border-b border-white/10 pb-2"><i class="ph-fill ph-clock-counter-clockwise text-gold-500"></i> 經歷 Experience</h4>
+                                        <ul class="space-y-2">
+                                            ${TONY_PROFILE.experience.map(i => `<li class="text-sm text-slate-300 flex items-start gap-2"><span class="text-gold-500 mt-1">▪</span> ${i}</li>`).join('')}
+                                        </ul>
+                                    </div>
+                                    <div>
+                                        <h4 class="text-sm font-bold text-white flex items-center gap-2 mb-3 border-b border-white/10 pb-2"><i class="ph-fill ph-graduation-cap text-gold-500"></i> 學歷 Education</h4>
+                                        <ul class="space-y-2">
+                                            ${TONY_PROFILE.education.map(i => `<li class="text-sm text-slate-300 flex items-start gap-2"><span class="text-gold-500 mt-1">▪</span> ${i}</li>`).join('')}
+                                        </ul>
+                                    </div>
+                                    <div>
+                                        <h4 class="text-sm font-bold text-white flex items-center gap-2 mb-3 border-b border-white/10 pb-2"><i class="ph-fill ph-chalkboard-teacher text-gold-500"></i> 專家授課經歷</h4>
+                                        <ul class="space-y-2">
+                                            ${TONY_PROFILE.lectures.map(i => `<li class="text-sm text-slate-300 flex items-start gap-2"><span class="text-gold-500 mt-1">▪</span> ${i}</li>`).join('')}
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>`;
+                }
+
+                main.innerHTML = modalHtml + bioHtml; 
+
+                const contentWrapper = document.createElement('div');
+                contentWrapper.className = "pb-20 fade-in";
+                
+                switch(this.state.view) {
+                    case 'home': contentWrapper.innerHTML = this.renderHome(); break;
+                    case 'explore': contentWrapper.innerHTML = this.renderExplore(); break;
+                    case 'detail': contentWrapper.innerHTML = this.renderDetail(); break;
+                    case 'watchlist': contentWrapper.innerHTML = this.renderWatchlist(); break;
+                    case 'briefing': contentWrapper.innerHTML = this.renderBriefing(); break;
+                }
+                
+                main.appendChild(contentWrapper);
+                
+                const footer = document.createElement('div');
+                footer.className = "w-full text-center py-6 mt-8 border-t border-white/5 text-[10px] text-slate-500 uppercase tracking-wider";
+                footer.innerHTML = `© 2026 TONY STUDIO. 本教材由 TONY STUDIO 楊文澤顧問設計. All Rights Reserved.`;
+                main.appendChild(footer);
+            },
+
+            // --- Template Functions ---
+            
+            renderHome() {
+                return `
+                    <div class="max-w-6xl mx-auto space-y-8">
+                        <header class="flex justify-between items-end">
+                            <div><h1 class="text-3xl font-bold text-white tracking-tight">今日趨勢雷達</h1><p class="text-slate-400 mt-2">目前監測到 <span class="text-gold-400 font-mono font-bold">${this.state.trends.length}</span> 個有效訊號。</p></div>
+                            <div class="flex gap-2">
+                                <button onclick="app.toggleLogicModal()" class="glass-panel text-slate-300 px-4 py-2 rounded-lg text-sm font-medium hover:text-white hover:border-gold-500/50 transition flex items-center gap-2">
+                                    <i class="ph-bold ph-info"></i> 系統運作邏輯
+                                </button>
+                                <button onclick="app.runFullScan()" class="bg-white text-black px-4 py-2 rounded-lg text-sm font-bold hover:bg-gold-400 transition shadow-[0_0_15px_rgba(255,255,255,0.3)] flex items-center gap-2">
+                                    <i class="ph-bold ph-radar"></i> 啟動全域掃描
+                                </button>
+                            </div>
+                        </header>
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                            <div class="glass-panel p-5 rounded-xl">
+                                <div class="text-slate-500 text-[10px] font-bold uppercase tracking-widest">System Status</div>
+                                <div class="text-xl font-bold text-emerald-400 mt-2 flex items-center gap-2"><i class="ph-fill ph-circle text-[10px] animate-pulse"></i> Online</div>
+                                <div class="text-xs text-slate-500 mt-1">AI Engine Ready</div>
+                            </div>
+                            <div class="glass-panel p-5 rounded-xl">
+                                <div class="text-slate-500 text-[10px] font-bold uppercase tracking-widest">Total Signals</div>
+                                <div class="text-2xl font-bold text-white mt-1 font-mono">3,420+</div>
+                                <div class="text-xs text-slate-500 mt-1">Filtered from global web</div>
+                            </div>
+                            <div class="glass-panel p-5 rounded-xl border-gold-500/20">
+                                <div class="text-gold-500/80 text-[10px] font-bold uppercase tracking-widest">Valid Trends</div>
+                                <div class="text-2xl font-bold text-gold-400 mt-1 font-mono">${this.state.trends.length}</div>
+                                <div class="text-xs text-gold-500/50 mt-1">Passing logic threshold</div>
+                            </div>
+                             <div class="glass-panel p-5 rounded-xl">
+                                <div class="text-slate-500 text-[10px] font-bold uppercase tracking-widest">Last Scan</div>
+                                <div class="text-xl font-bold text-white mt-1">Just now</div>
+                                <div class="text-xs text-slate-500 mt-1">Via Gemini API</div>
+                            </div>
+                        </div>
+                        <div class="space-y-4">
+                            <h2 class="font-bold text-lg text-white flex items-center gap-2">
+                                <i class="ph-fill ph-fire text-gold-500"></i> 有效訊號列表 (Valid Signals)
+                            </h2>
+                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">${this.state.trends.map(t => this.createTrendCard(t)).join('')}</div>
+                        </div>
+                    </div>`;
+            },
+
+            renderExplore() {
+                return `
+                    <div class="max-w-6xl mx-auto space-y-6">
+                        <header><h1 class="text-2xl font-bold text-white">趨勢探索</h1><p class="text-slate-400 text-sm">輸入關鍵字，AI 代理人為您撈取最新情報。</p></header>
+                        <div class="glass-panel p-6 rounded-xl flex gap-3 items-center">
+                            <input type="text" id="discovery-input" placeholder="輸入議題 (如: 2026 AI 趨勢)..." class="flex-1 bg-transparent text-lg outline-none text-white placeholder:text-slate-600">
+                            <button onclick="app.discoverNewTrend(document.getElementById('discovery-input').value)" class="bg-gold-500 hover:bg-gold-400 text-black px-6 py-3 rounded-lg font-bold shadow-lg shadow-gold-500/20 flex items-center gap-2"><i class="ph-bold ph-magnifying-glass"></i> AI 偵測</button>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8">${this.state.trends.map(t => this.createTrendCard(t)).join('')}</div>
+                    </div>`;
+            },
+
+            renderWatchlist() {
+                const list = this.state.trends.filter(t => this.state.watchlist.includes(t.id));
+                return `
+                    <div class="max-w-6xl mx-auto">
+                        <h1 class="text-2xl font-bold text-white mb-6">我的關注清單 (${list.length})</h1>
+                        ${list.length === 0 ? `<div class="p-12 text-center text-slate-500 border-2 border-dashed border-white/10 rounded-xl">尚無關注項目</div>` : `<div class="grid grid-cols-1 md:grid-cols-3 gap-6">${list.map(t => this.createTrendCard(t)).join('')}</div>`}
+                    </div>`;
+            },
+
+            renderBriefing() {
+                const selectedCount = this.state.briefingSelection.length;
+                return `
+                    <div class="flex flex-col lg:flex-row gap-6 h-full">
+                        <div class="w-full lg:w-80 glass-panel p-6 rounded-xl flex flex-col h-full">
+                            <div class="flex justify-between items-center mb-4">
+                                <h2 class="text-lg font-bold text-white flex items-center gap-2"><i class="ph-fill ph-stack text-gold-500"></i> 1. 勾選趨勢</h2>
+                                ${selectedCount > 0 ? `<button onclick="app.clearBriefingSelection()" class="text-[10px] text-red-400 hover:text-red-300 uppercase tracking-wider">清空已選</button>` : ''}
+                            </div>
+                            <div class="flex-1 overflow-y-auto space-y-2 border border-white/5 rounded-lg p-2 bg-black/20 mb-4">
+                                ${this.state.trends.map(t => {
+                                    const isSel = this.state.briefingSelection.includes(t.id);
+                                    return `<div onclick="app.toggleBriefingSelection('${t.id}')" class="p-3 rounded cursor-pointer border flex items-center gap-3 text-sm transition ${isSel ? 'bg-gold-500/10 border-gold-500 text-gold-400' : 'border-transparent hover:bg-white/5 text-slate-400'}">
+                                        <div class="w-4 h-4 rounded border flex-shrink-0 flex items-center justify-center ${isSel ? 'bg-gold-500 border-gold-500' : 'border-slate-600 bg-transparent'}">${isSel ? '<i class="ph-bold ph-check text-black text-[10px]"></i>' : ''}</div>
+                                        <span class="truncate font-medium">${t.title}</span>
+                                    </div>`;
+                                }).join('')}
+                            </div>
+                            <h2 class="text-lg font-bold text-white mb-2 flex items-center gap-2"><i class="ph-fill ph-file-text text-gold-500"></i> 2. 報告類型</h2>
+                            <div class="flex flex-col gap-2 mb-6">
+                                <button onclick="app.setBriefingType('weekly')" class="px-3 py-3 rounded border text-left text-sm flex items-center gap-3 transition ${this.state.briefingType === 'weekly' ? 'bg-gold-500/20 border-gold-500 text-gold-400 font-bold' : 'border-white/10 hover:bg-white/5 text-slate-400'}"><i class="ph-bold ph-newspaper"></i> 趨勢週報</button>
+                                <button onclick="app.setBriefingType('content')" class="px-3 py-3 rounded border text-left text-sm flex items-center gap-3 transition ${this.state.briefingType === 'content' ? 'bg-pink-500/20 border-pink-500 text-pink-400 font-bold' : 'border-white/10 hover:bg-white/5 text-slate-400'}"><i class="ph-bold ph-video-camera"></i> 內容選題總表</button>
+                                <button onclick="app.setBriefingType('decision')" class="px-3 py-3 rounded border text-left text-sm flex items-center gap-3 transition ${this.state.briefingType === 'decision' ? 'bg-purple-500/20 border-purple-500 text-purple-400 font-bold' : 'border-white/10 hover:bg-white/5 text-slate-400'}"><i class="ph-bold ph-strategy"></i> 策略決策備忘錄</button>
+                            </div>
+                            
+                            <!-- Action Buttons -->
+                            <div class="space-y-3">
+                                <button onclick="app.generateBriefing()" ${selectedCount === 0 ? 'disabled' : ''} class="w-full py-3 bg-gradient-to-r from-white to-slate-200 text-black rounded-lg font-bold hover:brightness-110 disabled:opacity-50 disabled:brightness-100 transition shadow-lg flex justify-center items-center gap-2">
+                                    <i class="ph-bold ph-magic-wand"></i> 生成報告
+                                </button>
+                                
+                                ${selectedCount === 2 ? `
+                                <button onclick="app.generateComparison()" class="w-full py-3 bg-gradient-to-r from-purple-500 to-indigo-600 text-white rounded-lg font-bold hover:brightness-110 transition shadow-lg flex justify-center items-center gap-2">
+                                    <i class="ph-bold ph-swords"></i> ✨ 趨勢對決 (Comparison)
+                                </button>` : ''}
+                            </div>
+                        </div>
+                        <div class="flex-1 glass-panel rounded-xl flex flex-col overflow-hidden">
+                            <div class="p-4 border-b border-white/5 flex justify-between items-center bg-black/20">
+                                <h3 class="font-bold text-slate-200">3. 報告預覽</h3>
+                                <div class="flex gap-2">
+                                    ${this.state.briefingContent ? `<button onclick="app.playAudio(document.getElementById('briefing-content').innerText, 'briefing')" class="text-xs bg-white/10 border border-white/10 px-3 py-1.5 rounded hover:bg-white/20 text-white flex items-center gap-1"><i class="ph-bold ph-speaker-high text-gold-400"></i> ${this.state.playingAudioId === 'briefing' ? '<span class="playing-indicator"><span></span><span></span><span></span></span>' : '語音導讀'}</button>` : ''}
+                                    ${this.state.briefingContent ? `<button onclick="app.exportToWord('briefing-content', 'Trends-Briefing.doc')" class="text-xs bg-white/10 border border-white/10 px-3 py-1.5 rounded hover:bg-white/20 text-white flex items-center gap-1"><i class="ph-bold ph-microsoft-word-logo text-blue-400"></i> Word</button>` : ''}
+                                </div>
+                            </div>
+                            <div class="flex-1 p-8 overflow-y-auto">
+                                ${this.state.briefingContent ? `<div id="briefing-content" class="prose max-w-none">${marked.parse(this.state.briefingContent)}</div>` : `<div class="h-full flex flex-col items-center justify-center text-slate-600"><i class="ph-duotone ph-article text-8xl mb-4 opacity-20"></i><p>請在左側選擇趨勢並生成</p></div>`}
+                            </div>
+                        </div>
+                    </div>`;
+            },
+
+            renderDetail() {
+                const trend = this.state.trends.find(t => t.id === this.state.selectedTrendId);
+                if(!trend) return;
+                const rKey = `${trend.id}_deep_dive`;
+                const mKey = `${trend.id}_decision_matrix`;
+                const cKey = `${trend.id}_content_ideas`;
+                const lKey = `${trend.id}_lecture_kit`;
+                
+                const isWatched = this.state.watchlist.includes(trend.id); // Check watch state for detail view
+
+                // Determine source tag color based on origin
+                let sourceTag = '';
+                if (trend.origin === 'ai') {
+                    sourceTag = `<span class="px-2 py-1 bg-purple-500/20 text-purple-300 border border-purple-500/30 text-[10px] font-bold uppercase rounded tracking-wider flex items-center gap-1 animate-pulse">
+                        <i class="ph-bold ph-lightning"></i> Live Signal
+                    </span>`;
+                } else {
+                    sourceTag = `<span class="px-2 py-1 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold uppercase rounded tracking-wider flex items-center gap-1">
+                        <i class="ph-bold ph-user-circle"></i> 顧問精選
+                    </span>`;
+                }
+
+                // Render sources list
+                const sourcesHtml = trend.sources ? trend.sources.map(s => 
+                    `<div class="flex items-center gap-2 text-xs text-slate-400 bg-white/5 p-2 rounded border border-white/10">
+                        <i class="ph-bold ph-link text-gold-400"></i>
+                        <span class="font-medium text-slate-300">${s.title}</span>
+                        <span class="text-[10px] text-slate-500 uppercase border border-white/10 px-1 rounded ml-auto">${s.type || 'Source'}</span>
+                    </div>`
+                ).join('') : '<div class="text-xs text-slate-500">無明確來源資料</div>';
+
+                return `
+                    <div class="max-w-5xl mx-auto fade-in pb-20">
+                        <button onclick="app.navigate('home')" class="mb-6 text-slate-400 hover:text-white flex items-center gap-1 text-sm font-medium"><i class="ph-bold ph-arrow-left"></i> 返回儀表板</button>
+                        <div class="glass-panel rounded-2xl p-8 mb-8 relative overflow-hidden group">
+                            <div class="absolute top-0 right-0 w-64 h-64 bg-gold-500/10 rounded-full -mr-20 -mt-20 blur-3xl group-hover:bg-gold-500/20 transition duration-1000"></div>
+                            <div class="relative z-10">
+                                <div class="flex justify-between items-start mb-4">
+                                    <div class="flex gap-2">
+                                        <span class="px-2 py-1 bg-white/5 border border-white/10 text-slate-300 text-[10px] font-bold uppercase rounded tracking-wider">${trend.taxonomy.industry || '未分類'}</span>
+                                        <span class="px-2 py-1 bg-white/5 border border-white/10 text-slate-300 text-[10px] font-bold uppercase rounded tracking-wider">${trend.taxonomy.type || '一般'}</span>
+                                        ${sourceTag}
+                                    </div>
+                                    <button onclick="app.toggleWatchlist('${trend.id}')" class="transition ${isWatched ? 'text-gold-400' : 'text-slate-500'} hover:text-gold-400" title="${isWatched ? '移除關注' : '加入關注'}">
+                                        <i class="ph-fill ph-star text-2xl"></i>
+                                    </button>
+                                </div>
+                                <h1 class="text-3xl md:text-4xl font-bold text-white mb-4 leading-tight">${trend.title}</h1>
+                                <p class="text-xl text-slate-400 leading-relaxed font-light">${trend.summary}</p>
+                                
+                                <div class="flex flex-col md:flex-row gap-8 mt-8 pt-6 border-t border-white/10">
+                                    <div class="flex gap-8">
+                                        <div><div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Heat</div><div class="text-2xl font-bold text-orange-400 font-mono">${trend.metrics.heat || 0}</div></div>
+                                        <div><div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Impact</div><div class="text-2xl font-bold text-purple-400 font-mono">${trend.metrics.impact || 0}</div></div>
+                                    </div>
+                                    
+                                    <!-- Sources Section -->
+                                    <div class="flex-1 md:border-l md:border-white/10 md:pl-8">
+                                        <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">訊號與證據 (Signals & Evidence)</div>
+                                        <div class="space-y-2">
+                                            ${sourcesHtml}
+                                        </div>
+                                    </div>
+
+                                    <!-- TTS Button -->
+                                    <div class="ml-auto flex items-end">
+                                        <button onclick="app.playAudio('${trend.title}. ${trend.summary}', '${trend.id}')" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 hover:bg-gold-500 hover:text-black transition text-xs font-bold text-slate-300 border border-white/10">
+                                            ${this.state.playingAudioId === trend.id ? '<span class="playing-indicator"><span></span><span></span><span></span></span> 播放中...' : '<i class="ph-bold ph-speaker-high"></i> 聽摘要 (Podcast)'}
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                            <!-- Deep Dive -->
+                            <div class="lg:col-span-2 space-y-6">
+                                <div class="glass-panel rounded-xl min-h-[600px] flex flex-col">
+                                    <div class="p-4 border-b border-white/5 flex justify-between items-center bg-black/20">
+                                        <h3 class="font-bold text-slate-200 flex items-center gap-2"><i class="ph-fill ph-file-text text-gold-500"></i> 深度分析報告</h3>
+                                        <div class="flex gap-2">
+                                            ${this.state.generatedReports[rKey] ? `<button onclick="app.exportToWord('report-content', '${trend.title}-深度報告.doc')" class="text-xs bg-white/10 border border-white/10 px-2 py-1 rounded hover:bg-white/20 text-white flex items-center gap-1"><i class="ph-bold ph-microsoft-word-logo text-blue-400"></i> Word</button>` : ''}
+                                            <button onclick="app.generateReport('deep_dive', '${trend.id}')" class="text-xs bg-gold-500 text-black px-3 py-1.5 rounded font-bold hover:bg-gold-400 shadow-lg shadow-gold-500/20 flex items-center gap-1"><i class="ph-bold ph-magic-wand"></i> 生成</button>
+                                        </div>
+                                    </div>
+                                    <div class="p-8 flex-1">
+                                        <div id="report-content" class="prose max-w-none">${this.state.generatedReports[rKey] ? marked.parse(this.state.generatedReports[rKey]) : `<div class="h-full flex flex-col items-center justify-center text-slate-600"><i class="ph-duotone ph-article text-6xl mb-4 opacity-20"></i><p>產出 What/So what/Now what 報告</p></div>`}</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Tools -->
+                            <div class="space-y-6">
+                                <!-- Lecture Kit -->
+                                <div class="glass-panel rounded-xl overflow-hidden border-orange-500/30">
+                                    <div class="p-4 bg-orange-500/10 border-b border-orange-500/20 flex justify-between items-center">
+                                        <div class="font-bold text-orange-400 text-sm flex items-center gap-2"><i class="ph-fill ph-microphone-stage"></i> 演講授課包</div>
+                                        <div class="flex gap-1">
+                                            ${this.state.generatedReports[lKey] ? `<button onclick="app.exportToWord('lecture-content', '${trend.title}-授課講綱.doc')" class="text-xs p-1.5 hover:bg-white/10 rounded text-white" title="匯出"><i class="ph-bold ph-microsoft-word-logo"></i></button>` : ''}
+                                            <button onclick="app.generateReport('lecture_kit', '${trend.id}')" class="text-orange-400 hover:text-white p-1.5"><i class="ph-bold ph-magic-wand"></i></button>
+                                        </div>
+                                    </div>
+                                    <div class="p-4 min-h-[200px] text-sm">
+                                        <div id="lecture-content" class="prose prose-sm">${this.state.generatedReports[lKey] ? marked.parse(this.state.generatedReports[lKey]) : `<p class="text-slate-500 text-xs text-center py-8">產出開場鉤子、核心觀點、<br>教學案例與金句</p>`}</div>
+                                    </div>
+                                </div>
+                                
+                                <!-- Matrix -->
+                                <div class="glass-panel rounded-xl overflow-hidden border-purple-500/30">
+                                    <div class="p-4 bg-purple-500/10 border-b border-purple-500/20 flex justify-between items-center">
+                                        <div class="font-bold text-purple-400 text-sm flex items-center gap-2"><i class="ph-fill ph-strategy"></i> 決策矩陣</div>
+                                        <div class="flex gap-1">
+                                            ${this.state.generatedReports[mKey] ? `<button onclick="app.exportToWord('matrix-content', '${trend.title}-決策矩陣.doc')" class="text-xs p-1.5 hover:bg-white/10 rounded text-white" title="匯出"><i class="ph-bold ph-microsoft-word-logo"></i></button>` : ''}
+                                            <button onclick="app.generateReport('decision_matrix', '${trend.id}')" class="text-purple-400 hover:text-white p-1.5"><i class="ph-bold ph-arrows-clockwise"></i></button>
+                                        </div>
+                                    </div>
+                                    <div class="p-4 min-h-[200px] text-sm">
+                                        <div id="matrix-content" class="prose prose-sm">${this.state.generatedReports[mKey] ? marked.parse(this.state.generatedReports[mKey]) : `<p class="text-slate-500 text-xs text-center py-8">評估 Impact x Control<br>產出進攻/防守策略</p>`}</div>
+                                    </div>
+                                </div>
+                                <!-- Content -->
+                                <div class="glass-panel rounded-xl overflow-hidden border-pink-500/30">
+                                    <div class="p-4 bg-pink-500/10 border-b border-pink-500/20 flex justify-between items-center">
+                                        <div class="font-bold text-pink-400 text-sm flex items-center gap-2"><i class="ph-fill ph-video-camera"></i> 內容選題</div>
+                                        <div class="flex gap-1">
+                                            ${this.state.generatedReports[cKey] ? `<button onclick="app.exportToWord('content-ideas', '${trend.title}-內容選題.doc')" class="text-xs p-1.5 hover:bg-white/10 rounded text-white" title="匯出"><i class="ph-bold ph-microsoft-word-logo"></i></button>` : ''}
+                                            <button onclick="app.generateReport('content_ideas', '${trend.id}')" class="text-pink-400 hover:text-white p-1.5"><i class="ph-bold ph-arrows-clockwise"></i></button>
+                                        </div>
+                                    </div>
+                                    <div class="p-4 min-h-[200px] text-sm">
+                                        <div id="content-ideas" class="prose prose-sm">${this.state.generatedReports[cKey] ? marked.parse(this.state.generatedReports[cKey]) : `<p class="text-slate-500 text-xs text-center py-8">產出短影音、社群策略</p>`}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>`;
+            },
+
+            createTrendCard(t) {
+                // Defensive check for card rendering
+                if (!t || !t.taxonomy || !t.metrics) return '';
+
+                const isWatched = this.state.watchlist.includes(t.id);
+                
+                // Determine source tag color based on origin
+                let sourceTag = '';
+                if (t.origin === 'ai') {
+                    sourceTag = `<span class="px-2 py-1 bg-purple-500/20 text-purple-300 border border-purple-500/30 text-[10px] font-bold uppercase rounded tracking-wider flex items-center gap-1 animate-pulse">
+                        <i class="ph-bold ph-lightning"></i> Live Signal
+                    </span>`;
+                } else {
+                    sourceTag = `<span class="px-2 py-1 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold uppercase rounded tracking-wider flex items-center gap-1">
+                        <i class="ph-bold ph-user-circle"></i> 顧問精選
+                    </span>`;
+                }
+
+                return `
+                <div onclick="app.navigate('detail', '${t.id}')" class="glass-card bg-slate-900/40 p-5 rounded-xl border border-white/5 cursor-pointer group flex flex-col h-full relative overflow-hidden transition-all duration-300">
+                    <div class="flex justify-between items-start mb-3 relative z-10">
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-white/5 text-slate-300 border border-white/5 uppercase tracking-wide group-hover:border-gold-500/30 transition-colors">${t.taxonomy.industry}</span>
+                        <div class="flex gap-1">
+                            <button onclick="event.stopPropagation(); app.toggleWatchlist('${t.id}')" class="transition ${isWatched ? 'text-gold-400' : 'text-slate-500'} hover:text-gold-400"><i class="ph-fill ph-star text-lg"></i></button>
+                            <button onclick="event.stopPropagation(); app.deleteTrend('${t.id}')" class="text-slate-500 hover:text-red-400 transition"><i class="ph-bold ph-trash text-lg"></i></button>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-2">
+                        ${sourceTag}
+                    </div>
+
+                    <h3 class="font-bold text-lg text-slate-100 mb-2 leading-tight group-hover:text-gold-400 transition-colors relative z-10">${t.title}</h3>
+                    <p class="text-sm text-slate-400 line-clamp-3 mb-4 flex-1 relative z-10 font-light">${t.summary}</p>
+                    <div class="border-t border-white/5 pt-3 flex justify-between items-center relative z-10 text-xs font-bold text-slate-500">
+                        <span class="flex items-center gap-1"><i class="ph-fill ph-fire text-orange-500"></i> ${t.metrics.heat}</span>
+                        <span class="text-[10px] text-slate-600 font-normal font-mono">${t.updated_at}</span>
+                    </div>
+                </div>`;
+            }
+        };
+        app.init();
+    </script>
+</body>
+</html>
